@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HAZA Ai — AI Image Generation</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      background-color: #020617;
+      background-image: 
+        radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.08), transparent 40%),
+        radial-gradient(circle at 0% 100%, rgba(99, 102, 241, 0.05), transparent 40%);
+      background-attachment: fixed;
+    }
+    .glass {
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .input-field {
+      background: rgba(2, 6, 23, 0.5);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: all 0.2s;
+    }
+    .input-field:focus {
+      border-color: rgba(56, 189, 248, 0.5);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.1);
+      outline: none;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #3b82f6);
+      transition: all 0.2s;
+    }
+    .btn-primary:hover {
+      opacity: 0.9;
+      transform: translateY(-1px);
+    }
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+    .skeleton {
+      background: linear-gradient(90deg, rgba(255,255,255,0.03), rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+    }
+    @keyframes shimmer{ 0%{background-position: 200% 0} 100%{background-position: -200% 0} }
+    
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+  </style>
+</head>
+<body class="min-h-screen text-slate-200 selection:bg-sky-500/30 font-sans">
+
+  <!-- Navbar -->
+  <header class="sticky top-0 z-50 border-b border-white/5 bg-slate-950/80 backdrop-blur-xl">
+    <div class="mx-auto max-w-7xl px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="h-8 w-8 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 grid place-items-center shadow-lg shadow-sky-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm font-bold tracking-wide text-slate-100">HAZA Ai (Beta)</h1>
+          <p class="text-[10px] text-slate-400 font-medium tracking-wider uppercase">AI Image Generation Workspace</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+         <span class="text-[10px] text-slate-500 hover:text-white transition"></span>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-7xl px-4 py-8 grid lg:grid-cols-[400px_1fr] gap-8">
+    
+    <!-- Controls Panel -->
+    <aside class="space-y-6">
+      <div class="glass rounded-xl p-5 shadow-2xl shadow-black/20">
+        
+        <!-- Provider Selection -->
+        <div class="mb-5">
+          <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Model Provider</label>
+          <select id="provider" class="w-full input-field rounded-lg px-3 py-2.5 text-sm text-slate-200 cursor-pointer">
+            <option value="pollinations">Standard Engine (Free)</option>
+            <option value="gemini">Pro Engine (Requires API Key)</option>
+          </select>
+          <div id="apiKeySection" class="hidden mt-3 p-3 rounded-lg bg-slate-900/50 border border-white/5">
+            <label class="block text-[10px] text-slate-400 mb-1">Google API Key</label>
+            <input type="password" id="apiKey" placeholder="Paste key here..." class="w-full input-field rounded-lg px-3 py-2 text-sm text-slate-200 placeholder-slate-600" />
+            <div class="flex justify-between items-center mt-2">
+              <p class="text-[10px] text-slate-500">Stored locally in browser.</p>
+              <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-[10px] text-sky-400 hover:underline">Get API Key &rarr;</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Prompt Input -->
+        <div class="mb-5">
+          <div class="flex items-center justify-between mb-2">
+            <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">Prompt</label>
+            <button id="btnRandom" class="text-[10px] text-sky-400 hover:text-sky-300 transition cursor-pointer">Surprise Me</button>
+          </div>
+          <textarea id="prompt" rows="5" class="w-full input-field rounded-lg px-3 py-3 text-sm text-slate-100 placeholder-slate-600 leading-relaxed resize-none" placeholder="Describe your image in detail... e.g., A futuristic city in glass sphere, cinematic lighting, 8k resolution"></textarea>
+        </div>
+
+        <!-- Parameters -->
+        <div class="grid grid-cols-2 gap-4 mb-5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Aspect Ratio</label>
+            <select id="aspect" class="w-full input-field rounded-lg px-3 py-2 text-sm text-slate-200 cursor-pointer">
+              <option value="1:1">1:1 (Square)</option>
+              <option value="4:3">4:3 (Landscape)</option>
+              <option value="3:4">3:4 (Portrait)</option>
+              <option value="16:9">16:9 (Cinematic)</option>
+              <option value="9:16">9:16 (Story)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Style</label>
+            <select id="style" class="w-full input-field rounded-lg px-3 py-2 text-sm text-slate-200 cursor-pointer">
+              <option value="">None (Raw)</option>
+              <option value="hyper-realistic, 8k, ultra-detailed, sharp focus, studio lighting">Hyper-Realism (UHD)</option>
+              <option value="cinematic, dramatic lighting, high detail">Cinematic</option>
+              <option value="photorealistic, 8k, highly detailed">Photorealistic</option>
+              <option value="anime style, vibrant colors, clean lines">Anime</option>
+              <option value="digital art, concept art, trending on artstation">Digital Art</option>
+              <option value="oil painting, textured, classical">Oil Painting</option>
+              <option value="3d render, octane render, isometric">3D Render</option>
+              <option value="cyberpunk, neon lights, futuristic">Cyberpunk</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Advanced Toggle -->
+        <details class="mb-5 group">
+          <summary class="list-none cursor-pointer flex items-center justify-between text-xs font-medium text-slate-400 hover:text-slate-200 transition select-none">
+            <span>Advanced Configuration</span>
+            <svg class="w-4 h-4 transition-transform group-open:rotate-180" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" /></svg>
+          </summary>
+          <div class="mt-4 space-y-4 pt-2 border-t border-white/5">
+            <div>
+              <label class="block text-xs text-slate-500 mb-1">Negative Prompt</label>
+              <input id="negative" type="text" placeholder="e.g. blurry, text, watermark" class="w-full input-field rounded-lg px-3 py-2 text-sm text-slate-200" />
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+               <div>
+                <label class="block text-xs text-slate-500 mb-1">Image Count</label>
+                <input id="count" type="number" min="1" max="4" value="1" class="w-full input-field rounded-lg px-3 py-2 text-sm text-slate-200" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-500 mb-1">Seed</label>
+                <div class="flex gap-2">
+                  <input id="seed" type="number" placeholder="Random" class="w-full input-field rounded-lg px-3 py-2 text-sm text-slate-200" />
+                  <button id="btnSeedRand" class="px-2.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-400 transition cursor-pointer" title="Randomize Seed">🎲</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <!-- Generate Button -->
+        <button id="btnGenerate" class="w-full btn-primary rounded-xl py-3.5 px-4 font-semibold text-white shadow-lg shadow-sky-500/25 flex items-center justify-center gap-2 group cursor-pointer active:scale-[0.98] transition-all">
+          <svg class="w-5 h-5 group-hover:scale-110 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+          </svg>
+          <span>Generate Images</span>
+        </button>
+
+        <button id="btnClear" class="mt-3 w-full text-xs text-slate-500 hover:text-slate-300 transition py-2 cursor-pointer">Clear All Inputs</button>
+      </div>
+
+      <!-- History Widget -->
+      <div class="glass rounded-xl p-5">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-sm font-semibold text-slate-300">History</h3>
+          <button id="btnClearHistory" class="text-[10px] text-slate-500 hover:text-red-400 transition cursor-pointer">Clear</button>
+        </div>
+        <div id="historyList" class="space-y-2 max-h-[300px] overflow-y-auto pr-1">
+          <!-- History items -->
+          <div class="text-xs text-slate-500 py-4 text-center">No history available</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Output Panel -->
+    <section>
+      <div class="glass rounded-xl p-1 min-h-[600px] flex flex-col relative overflow-hidden">
+        <div class="px-5 py-4 border-b border-white/5 flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-semibold text-slate-200">Gallery</h2>
+            <p id="statusText" class="text-xs text-slate-400">Ready to create.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnDownloadAll" class="hidden text-xs bg-white/5 hover:bg-white/10 text-slate-300 px-3 py-2 rounded-lg transition border border-white/10 cursor-pointer">Download All</button>
+          </div>
+        </div>
+        
+        <!-- Grid -->
+        <div id="outputGrid" class="flex-1 p-5 grid grid-cols-1 md:grid-cols-2 gap-5 content-start">
+          <!-- Images go here -->
+          <div class="md:col-span-2 flex flex-col items-center justify-center h-full text-slate-500 gap-4 py-20 opacity-40">
+            <svg class="w-16 h-16" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+            <p class="text-sm">Generated images will appear here</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Notification Toast -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 translate-y-20 opacity-0 transition-all duration-300 z-50 pointer-events-none">
+    <div class="bg-slate-900 border border-slate-700 text-slate-200 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3">
+      <span id="toastMsg" class="text-sm font-medium">Notification</span>
+    </div>
+  </div>
+
+<script>
+(() => {
+  // --- Utilities ---
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => document.querySelectorAll(s);
+  
+  const showToast = (msg) => {
+    const t = $('#toast');
+    $('#toastMsg').textContent = msg;
+    t.classList.remove('translate-y-20', 'opacity-0');
+    setTimeout(() => t.classList.add('translate-y-20', 'opacity-0'), 2500);
+  };
+
+  const copyToClipboard = async (text) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('Copied to clipboard');
+    } catch {
+      showToast('Failed to copy');
+    }
+  };
+
+  const downloadImage = async (url, filename) => {
+    try {
+      let blobUrl = url;
+      // If it's not base64, try to fetch it to avoid cross-origin download issues
+      if (!url.startsWith('data:')) {
+        const res = await fetch(url, { mode: 'cors' });
+        const blob = await res.blob();
+        blobUrl = URL.createObjectURL(blob);
+      }
+      
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      
+      if (!url.startsWith('data:')) {
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      }
+    } catch (e) {
+      console.error(e);
+      // Fallback: just open it
+      window.open(url, '_blank');
+    }
+  };
+
+  // --- State Management ---
+  const STATE = {
+    history: JSON.parse(localStorage.getItem('progen_history') || '[]'),
+    apiKey: localStorage.getItem('progen_gemini_key') || '',
+    provider: localStorage.getItem('progen_provider') || 'pollinations'
+  };
+
+  const PROMPTS = [
+    "A futuristic city built on a giant tree, bioluminescent lights, night, cinematic, 8k",
+    "Cyberpunk street food vendor in Tokyo, neon signs, rain, highly detailed, photorealistic",
+    "Portrait of an astronaut in a flower garden on Mars, surreal, vibrant colors, digital art",
+    "Minimalist architecture, concrete and glass, desert landscape, golden hour, soft shadows",
+    "Steampunk mechanical dragon, brass and copper gears, steam, dramatic lighting, intricate",
+    "A cute robot watering plants in a greenhouse, studio ghibli style, soft colors",
+    "Isometric 3D render of a cozy gaming room, neon lighting, highly detailed"
+  ];
+
+  // --- Init UI ---
+  $('#apiKey').value = STATE.apiKey;
+  $('#provider').value = STATE.provider;
+  if(STATE.provider === 'gemini') {
+    $('#apiKeySection').classList.remove('hidden');
+    $('#count').max = 4;
+  } else {
+    $('#count').max = 6;
+  }
+
+  // --- Event Listeners ---
+  $('#provider').addEventListener('change', (e) => {
+    STATE.provider = e.target.value;
+    localStorage.setItem('progen_provider', STATE.provider);
+    if(STATE.provider === 'gemini') {
+      $('#apiKeySection').classList.remove('hidden');
+      $('#count').max = 4;
+      if($('#count').value > 4) $('#count').value = 4;
+    } else {
+      $('#apiKeySection').classList.add('hidden');
+      $('#count').max = 6;
+    }
+  });
+
+  $('#apiKey').addEventListener('input', (e) => {
+    STATE.apiKey = e.target.value.trim();
+    localStorage.setItem('progen_gemini_key', STATE.apiKey);
+  });
+
+  $('#btnRandom').addEventListener('click', () => {
+    $('#prompt').value = PROMPTS[Math.floor(Math.random() * PROMPTS.length)];
+  });
+
+  $('#btnSeedRand').addEventListener('click', () => {
+    $('#seed').value = Math.floor(Math.random() * 1000000000);
+  });
+
+  $('#btnClear').addEventListener('click', () => {
+    $('#prompt').value = '';
+    $('#negative').value = '';
+    $('#seed').value = '';
+    $('#style').value = '';
+    showToast('Inputs cleared');
+  });
+
+  $('#btnGenerate').addEventListener('click', async () => {
+    const prompt = $('#prompt').value.trim();
+    if (!prompt) return showToast('Please enter a prompt first');
+    
+    // Lock UI
+    const btn = $('#btnGenerate');
+    const originalText = btn.innerHTML;
+    btn.disabled = true;
+    btn.classList.add('opacity-75', 'cursor-not-allowed');
+    btn.innerHTML = `<svg class="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Generating...`;
+    $('#statusText').textContent = `Initializing generation engine...`;
+    $('#outputGrid').innerHTML = '';
+    $('#btnDownloadAll').classList.add('hidden');
+
+    const params = {
+      prompt,
+      negative: $('#negative').value.trim(),
+      style: $('#style').value,
+      aspect: $('#aspect').value,
+      count: parseInt($('#count').value) || 1,
+      seed: $('#seed').value ? parseInt($('#seed').value) : Math.floor(Math.random() * 1000000000),
+      provider: $('#provider').value
+    };
+
+    // Skeleton loader
+    for(let i=0; i<params.count; i++) {
+      $('#outputGrid').innerHTML += `<div class="aspect-square rounded-xl skeleton w-full h-full"></div>`;
+    }
+
+    try {
+      let results = [];
+      if (params.provider === 'gemini') {
+        if (!STATE.apiKey) throw new Error("Google API Key is required for Gemini.");
+        results = await generateGemini(params, STATE.apiKey);
+      } else {
+        results = await generatePollinations(params);
+      }
+      
+      renderResults(results, params);
+      addToHistory(params, results);
+      $('#statusText').textContent = `Success! ${results.length} images generated.`;
+
+    } catch (err) {
+      console.error(err);
+      $('#outputGrid').innerHTML = `
+        <div class="col-span-full p-6 rounded-xl bg-red-500/10 border border-red-500/20 text-red-200 text-sm text-center">
+          <p class="font-bold text-lg mb-2">Generation Failed</p>
+          <p class="opacity-75">${err.message}</p>
+          ${params.provider === 'gemini' ? `
+            <div class="mt-4 p-3 bg-red-900/20 rounded text-[11px] text-left mx-auto max-w-sm">
+              <p class="font-semibold mb-1">Troubleshooting Pro Mode:</p>
+              <ul class="list-disc pl-4 space-y-1">
+                <li>Check that your API Key is valid</li>
+                <li>Ensure the relevant API is enabled in your Console</li>
+                <li>Verify you have access to the required models</li>
+              </ul>
+            </div>
+          ` : ''}
+        </div>
+      `;
+      $('#statusText').textContent = 'Error occurred.';
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('opacity-75', 'cursor-not-allowed');
+      btn.innerHTML = originalText;
+    }
+  });
+
+  // --- Download All ---
+  $('#btnDownloadAll').addEventListener('click', async () => {
+    const images = document.querySelectorAll('#outputGrid img');
+    if(images.length === 0) return;
+    
+    showToast(`Downloading ${images.length} images...`);
+    for(let i=0; i<images.length; i++) {
+      const src = images[i].src;
+      // staggered download to prevent browser blocking
+      setTimeout(() => {
+        downloadImage(src, `progen-batch-${i+1}-${Date.now()}.png`);
+      }, i * 500);
+    }
+  });
+
+  // --- Generators ---
+
+  async function generatePollinations({prompt, negative, style, aspect, count, seed}) {
+    // Pollinations helper
+    // Enhance prompt for maximum quality
+    const qualityBoost = "best quality, 8k, ultra-detailed, masterpiece, sharp focus, high resolution";
+    const fullPrompt = [prompt, style, qualityBoost].filter(Boolean).join(', ');
+    const neg = negative ? `negative prompt: ${negative}` : '';
+    const finalPrompt = encodeURIComponent((fullPrompt + ' ' + neg).trim());
+    
+    // Calculate dims - targeting high resolution (max pixels)
+    const BASE_DIM = 1920; 
+    let w = BASE_DIM, h = BASE_DIM;
+    const [aw, ah] = aspect.split(':').map(Number);
+    
+    // Adjust dimensions based on aspect ratio while maximizing pixels
+    if (aw === ah) {
+      w = 1280; h = 1280; // 1:1 max safe
+    } else if (aw > ah) {
+      w = BASE_DIM;
+      h = Math.round(BASE_DIM * (ah / aw));
+    } else {
+      h = BASE_DIM;
+      w = Math.round(BASE_DIM * (aw / ah));
+    }
+
+    const requests = [];
+
+    for(let i=0; i<count; i++) {
+      const currentSeed = seed + i;
+      const url = `https://image.pollinations.ai/prompt/${finalPrompt}?width=${w}&height=${h}&seed=${currentSeed}&nologo=true`;
+      requests.push(
+        new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => resolve({ url, seed: currentSeed });
+          img.onerror = () => reject(new Error('Pollinations failed to load image'));
+          // Add random param to avoid browser caching issues on retry
+          img.src = url + `&_t=${Date.now()}`;
+        })
+      );
+    }
+    
+    return Promise.all(requests);
+  }
+
+  async function generateGemini({prompt, count, aspect, style, negative}, apiKey) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-001:predict?key=${apiKey}`;
+    
+    // Construct enhanced prompt for Gemini since it handles natural language better
+    // Automatically append quality boosters for "max clarity"
+    let enhancedPrompt = prompt;
+    if(style) enhancedPrompt += `, style: ${style}`;
+    enhancedPrompt += `, ultra-detailed, 8k resolution, sharp focus, masterpiece, crystal clear`; 
+    if(negative) enhancedPrompt += `, avoid: ${negative}`;
+
+    const payload = {
+      instances: [
+        { prompt: enhancedPrompt }
+      ],
+      parameters: {
+        sampleCount: count,
+        aspectRatio: aspect
+      }
+    };
+
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    if(!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error?.message || `API Error: ${res.statusText}`);
+    }
+
+    const data = await res.json();
+    if(!data.predictions) throw new Error("No predictions returned from API.");
+
+    // API returns base64
+    return data.predictions.map((p, idx) => ({
+      url: `data:${p.mimeType || 'image/png'};base64,${p.bytesBase64Encoded}`,
+      seed: 'generated'
+    }));
+  }
+
+  // --- Rendering ---
+
+  function renderResults(images, params) {
+    const grid = $('#outputGrid');
+    grid.innerHTML = '';
+    
+    images.forEach((img, idx) => {
+      const card = document.createElement('div');
+      card.className = 'group relative rounded-xl overflow-hidden border border-white/10 bg-slate-900 shadow-xl break-inside-avoid';
+      
+      card.innerHTML = `
+        <img src="${img.url}" class="w-full h-auto object-cover" loading="lazy" />
+        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-4">
+          <div class="flex gap-2 justify-end">
+            <button class="bg-white/10 hover:bg-white/20 backdrop-blur text-white p-2 rounded-lg btn-dl cursor-pointer transition" title="Download">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+            </button>
+            <button class="bg-white/10 hover:bg-white/20 backdrop-blur text-white p-2 rounded-lg btn-fs cursor-pointer transition" title="Open Fullscreen">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v4l3 3m0 0l3-3m-3 3V3m0 0l-3 3m3-3l3 3m-3 3l3 3m0 0l-3 3m3-3h4a2 2 0 002-2V6" /></svg>
+            </button>
+          </div>
+        </div>
+      `;
+
+      // Download Handler
+      card.querySelector('.btn-dl').addEventListener('click', () => {
+        downloadImage(img.url, `progen-${idx}-${Date.now()}.png`);
+      });
+      
+      // Fullscreen Handler
+      card.querySelector('.btn-fs').addEventListener('click', () => {
+        const w = window.open('');
+        w.document.write(`
+          <!DOCTYPE html>
+          <html style="height:100%;margin:0;background:#020617;">
+          <head><title>Full Size Image</title></head>
+          <body style="height:100%;margin:0;display:flex;align-items:center;justify-content:center;">
+          <img src="${img.url}" style="max-width:100%;max-height:100vh;box-shadow:0 0 20px rgba(0,0,0,0.5);">
+          </body></html>
+        `);
+      });
+
+      grid.appendChild(card);
+    });
+
+    if(images.length > 0) {
+      $('#btnDownloadAll').classList.remove('hidden');
+    }
+  }
+
+  // --- History ---
+
+  function addToHistory(params, results) {
+    if(!results || !results.length) return;
+    const item = {
+      id: Date.now(),
+      prompt: params.prompt,
+      thumb: results[0].url,
+      timestamp: new Date().toLocaleTimeString(),
+      provider: params.provider
+    };
+    STATE.history.unshift(item);
+    if(STATE.history.length > 30) STATE.history.pop();
+    localStorage.setItem('progen_history', JSON.stringify(STATE.history));
+    renderHistory();
+  }
+
+  function renderHistory() {
+    const list = $('#historyList');
+    list.innerHTML = '';
+    
+    if(STATE.history.length === 0) {
+      list.innerHTML = '<div class="text-xs text-slate-500 py-4 text-center">No history available</div>';
+      return;
+    }
+
+    STATE.history.forEach(item => {
+      const row = document.createElement('div');
+      row.className = 'flex items-center gap-3 p-2 rounded-lg hover:bg-white/5 group transition cursor-pointer border border-transparent hover:border-white/5';
+      
+      // Handle thumbnail for base64 vs url
+      const thumbSrc = item.thumb;
+      
+      row.innerHTML = `
+        <div class="h-10 w-10 rounded overflow-hidden bg-slate-800 flex-shrink-0">
+          <img src="${thumbSrc}" class="w-full h-full object-cover" loading="lazy" />
+        </div>
+        <div class="flex-1 min-w-0">
+          <p class="text-xs text-slate-300 truncate font-medium">${item.prompt}</p>
+          <div class="flex items-center gap-2 mt-0.5">
+            <span class="text-[10px] text-slate-500">${item.timestamp}</span>
+            <span class="text-[9px] px-1.5 py-0.5 rounded-full ${item.provider === 'gemini' ? 'bg-indigo-500/20 text-indigo-300' : 'bg-sky-500/20 text-sky-300'} uppercase tracking-wide">${item.provider === 'gemini' ? 'Pro' : 'Standard'}</span>
+          </div>
+        </div>
+        <button class="opacity-0 group-hover:opacity-100 text-xs bg-white/10 hover:bg-white/20 text-white px-2 py-1 rounded transition">Use</button>
+      `;
+      
+      // Click logic
+      row.addEventListener('click', (e) => {
+        // Copy prompt to input
+        $('#prompt').value = item.prompt;
+        // Also switch provider if needed? Maybe keep current choice to allow cross-model testing
+        showToast('Prompt loaded from history');
+      });
+      
+      list.appendChild(row);
+    });
+  }
+
+  $('#btnClearHistory').addEventListener('click', () => {
+    STATE.history = [];
+    localStorage.removeItem('progen_history');
+    renderHistory();
+    showToast('History cleared');
+  });
+
+  // Init history on load
+  renderHistory();
+
+})();
+</script>
+</body>
+</html>
